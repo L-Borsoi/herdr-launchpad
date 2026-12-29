@@ -12,11 +12,15 @@ manufacturer).
 
 Everything for this board is in this folder, `{{folder}}` (Windows: `{{folder_windows}}`):
 
+- The EasyEDA project: this folder **is** the project folder. `{{project}}.eprj3` with `sch/`, `pcb/`,
+  `panel/` (and EasyEDA's own `eprj3-intro.md`). Only EasyEDA and its CLI touch these.
 - `CLAUDE.md` (this file), `notes.md` (decisions, part choices and why, open questions).
-- `eda/`: the EasyEDA project (`{{project}}.eprj3` with its `sch/`, `pcb/`, `panel/`), a local folder
-  project. Only EasyEDA and its CLI touch it.
 - `evidence/`: the JSON each important CLI step returned. `exports/`: Gerber, BOM, pick-and-place,
   netlist.
+- The folder is a git repository; `.gitattributes` (`* -text`) keeps EasyEDA's files byte for byte (they
+  must stay LF; Windows git would make them CRLF). Commit after each finished step, when asked.
+- `.mcp.json`, when present: EasyEDA's MCP server for Claude Code (`easyeda-pro --mcp stdio`). The CLI
+  below does the same work; prefer it when unsure.
 
 `C:\Projetos\Hardware` is one of EasyEDA's project roots (`APP_PROJECT_DIR` in
 `C:\Users\Leonardo\Documents\EasyEDA-Pro\config.json`); the CLI refuses writes outside its roots. EasyEDA
@@ -35,14 +39,16 @@ The client's own guide is the reference:
 https://prodocs.easyeda.com/storage/texts/api/guide/cli-for-ai.md. Read it at the start of a design
 session. Where it and the installed client disagree, the client's `--help` and `doc` output win.
 
-**Paths:** `easyeda-pro.exe` is a Windows program. Give it Windows paths with forward slashes
-(`C:/Users/...`); convert with `wslpath -m <linux path>`.
+**Paths:** run it as `easyeda-pro` (a small wrapper in `~/.local/bin`): it turns absolute Linux paths
+in its arguments into the Windows paths EasyEDA needs (`/mnt/c/...` → `C:/...`). Paths inside JSON
+(`--args`) or code you write are not converted: write those as `C:/...` (`wslpath -m <path>`). The
+project file is `{{folder_windows}}\{{project}}.eprj3`; give it with forward slashes.
 
 **Before anything:**
-1. `easyeda-pro.exe --help` (version on the first line), then `easyeda-pro.exe doctor`. On
+1. `easyeda-pro --help` (version on the first line), then `easyeda-pro doctor`. On
    `connected:false`, ask the person to open EasyEDA Pro. Never download or install the client yourself.
-2. Confirm with the person before creating or changing anything: the project folder, new or existing
-   project, the friendly name, project name (a-z, 0-9 and hyphens only) and description. Don't invent them.
+2. The project already exists (Launchpad had EasyEDA create it, with a first schematic and PCB). Confirm
+   with the person before creating any other project, schematic or board, or changing what they made.
 3. `open` once and keep its `sessionId`; pass `--session <id>` to every later command. Don't open the
    project again, since each `open` makes a new window. `session list` shows the ones already open.
 

@@ -40,18 +40,36 @@ programs (`explorer.exe`, `easyeda-pro.exe`) run from Arch; give them `wslpath -
 
 - `launchpad/`: the mod, copied into the app's `mods/launchpad/` by `./sync.sh` (Git Bash or WSL). Edit
   here, then sync; never edit the copy in the app.
-  - `main.js`: the sidebar block ("+ New space", "Links"), the dialogs as overlays, the palette commands
-    `launchpad.new` / `launchpad.links` (they need the sidebar block shown), and the agent entry points.
+  - `main.js`: the sidebar block ("+ New space", "Links", "Manager"), the dialogs as overlays, the palette
+    commands `launchpad.new` / `launchpad.links` / `launchpad.manager` (they need the sidebar block shown),
+    and the agent entry points.
   - `newspace.js` the New space dialog, `linksview.js` the Links dialog, `ui.js` their shared pieces,
     `create.js` making a session and opening its space, `registry.js` the session list, `links.js`
     links + `RELATED.md` + the `CLAUDE.md` pointer, `types.js` types and templates, `paths.js` WSL paths.
   - `relations.json`: the link types, each with how it reads from both ends (`from` / `to` phrase and
     meaning, `symmetric` when both ends read the same). Adding a link type is editing this file.
   - `hook.py`: Claude Code SessionStart hook, installed by `./install.sh` (run in Arch; idempotent, backs
-    up `~/.claude/settings.json`).
+    up `~/.claude/settings.json`; also writes the `easyeda-pro` wrapper).
+  - `easyeda.js`: EasyEDA Pro through its CLI, called by full path (Herdr's service in Arch has only
+    `/usr/bin` on its PATH) from `cwd /mnt/c` (it starts through `cmd.exe`, which can't sit in a Linux
+    folder).
 - `launchpad/types/<type>.json`: a space type: name, folder rules (`parent`, `naming` name / slug /
-  date-slug, `git`, `dirs`, `files`), `tabs` (kind kanban / agent / shell / mod / later; `default`,
-  `locked`), `task`. Adding a type is adding a JSON file (and its templates), not code.
+  date-slug, `git`, `dirs`, `files`, `create: "easyeda"`), `tabs` (kind kanban / agent / shell / mod /
+  action with `action` easyeda.open / easyeda.mcp / later; `default`, `locked`), `task`. Adding a type is
+  adding a JSON file (and its templates), not code; a new `create` or `action` needs code in `create.js`.
+- **Hardware sessions** (EasyEDA facts found by testing 4.1.148): EasyEDA creates a project only as
+  `<one of its project roots>/<name>/<name>.eprj3` (roots = `APP_PROJECT_DIR`; the parent must be one) and
+  refuses a folder that already exists, so the session folder IS the EasyEDA project folder: Launchpad has
+  EasyEDA create it first (hidden session, `dmt_Project.createProject` + `openProject`, which adds the
+  first schematic and PCB), then adds git, `.gitattributes` (`* -text`: Windows git would make EasyEDA's
+  LF files CRLF), the templates, `evidence/`, `exports/`. Extra files and `.git` beside the project don't
+  disturb it. "Open in EasyEDA" opens a visible window (or brings up one already on it); the MCP option
+  writes `.mcp.json` (EasyEDA's MCP server has only `help` / `discover` / `call`, a thin layer over the
+  CLI). An existing Hardware folder must hold a `.eprj3`. Agents use `easyeda-pro` (wrapper in
+  `~/.local/bin`: Linux paths in the arguments, relative files included, become `C:/...`).
+- **The Herdr Manager space**: the sidebar's Manager button (palette `launchpad.manager`) shows the space
+  on this repository, or makes it again at the top of the list (Claude + Shell) if it was closed. Herdr
+  has no pinned spaces; this button is what keeps it permanent. It is registered as type `manager`.
 - `launchpad/templates/`: the starter files types write (`CLAUDE.md`, `notes.md`), with
   `{{name}} {{date}} {{folder}} {{folder_windows}} {{project}} {{task}}`. Written only into new folders,
   never over an existing file.

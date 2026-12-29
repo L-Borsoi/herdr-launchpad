@@ -1,0 +1,3 @@
+# Stored byte for byte: EasyEDA's project files must stay LF, and Windows git (autocrlf) would
+# otherwise check them out as CRLF.
+* -text

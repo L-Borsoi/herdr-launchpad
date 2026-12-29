@@ -16,6 +16,11 @@
       "title": "Links between sessions (Launchpad)",
       "command": "launchpad.links",
       "words": "related reference link session"
+    },
+    {
+      "title": "Herdr Manager space",
+      "command": "launchpad.manager",
+      "words": "herdr mods settings layouts manage"
     }
   ]
 }

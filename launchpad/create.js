@@ -5,6 +5,7 @@ import { exec, panes, run, spaces, writeTextFile } from "herdr";
 import { basename, dirname, expand, folderName, join, slug, today, windowsPath } from "./paths.js";
 import { fill, readTemplate } from "./types.js";
 import { recordSession } from "./registry.js";
+import { createProject, findProject, mcpConfig, openWindow } from "./easyeda.js";
 
 /** The folder a new session of this type and name gets inside parent. */
 export function newFolder(type, name, parent) {
@@ -36,6 +37,8 @@ export async function createSession(cx, plan, step) {
 
   if (plan.mode === "new") {
     if (await exists(folder)) throw new Error(`${folder} already exists: choose "Existing" to open it`);
+    // EasyEDA makes its project folder itself (and refuses one that exists): first, then the rest beside it.
+    if (type.folder.create === "easyeda") await createProject(folder, plan.task.trim() || name, step);
     step("Making the folder");
     await must("mkdir", ["-p", folder, ...(type.folder.dirs ?? []).map((d) => join(folder, d))]);
     if (type.folder.git) await must("git", ["init", "-q", "-b", "main"], { cwd: folder });
@@ -52,6 +55,14 @@ export async function createSession(cx, plan, step) {
     }
   } else if (!(await isDir(folder))) {
     throw new Error(`${folder} is not a folder`);
+  } else if (type.folder.create === "easyeda" && !(await findProject(folder))) {
+    throw new Error(`${basename(folder)} has no EasyEDA project (.eprj3) in it`);
+  }
+
+  // Before the space opens, so Claude finds it when it starts.
+  if (ticked("easyeda.mcp", plan) && !(await exists(join(folder, ".mcp.json")))) {
+    step("Writing .mcp.json");
+    await writeTextFile(join(folder, ".mcp.json"), mcpConfig(), null);
   }
 
   step("Saving the session");
@@ -59,7 +70,16 @@ export async function createSession(cx, plan, step) {
 
   step("Opening the space");
   await openSpace(cx, plan, name);
+
+  if (ticked("easyeda.open", plan)) {
+    step("Opening EasyEDA");
+    const project = await findProject(folder);
+    if (project) await openWindow(project);
+  }
 }
+
+/** Whether the tab (or action) with this action id is ticked. */
+const ticked = (action, plan) => plan.type.tabs.some((t) => t.action === action && plan.ticked.has(t.id));
 
 async function openSpace(cx, plan, name) {
   const { type, folder, ticked } = plan;

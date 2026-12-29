@@ -5,21 +5,24 @@
   "about": "A PCB designed in EasyEDA Pro through its CLI, with a Kanban board.",
   "folder": {
     "parent": "/mnt/c/Projetos/Hardware",
+    "parent_note": "Must be one of EasyEDA's project folders (APP_PROJECT_DIR in its config.json).",
     "naming": "slug",
     "existing": true,
+    "create": "easyeda",
     "git": true,
-    "dirs": ["eda", "evidence", "exports"],
+    "dirs": ["evidence", "exports"],
     "files": [
       { "template": "hardware/CLAUDE.md", "to": "CLAUDE.md" },
-      { "template": "hardware/notes.md", "to": "notes.md" }
+      { "template": "hardware/notes.md", "to": "notes.md" },
+      { "template": "hardware/gitattributes", "to": ".gitattributes" }
     ]
   },
   "tabs": [
     { "id": "kanban", "kind": "kanban", "label": "Kanban board", "about": "First tab of the space", "default": true },
     { "id": "claude", "kind": "agent", "label": "Claude session", "argv": ["claude"], "default": true },
     { "id": "shell", "kind": "shell", "label": "Shell", "default": false },
-    { "id": "easyeda", "kind": "later", "label": "Open EasyEDA on the project", "about": "Build step 3", "default": true },
-    { "id": "mcp", "kind": "later", "label": "Add EasyEDA's MCP server", "about": "Build step 3", "default": false }
+    { "id": "easyeda", "kind": "action", "action": "easyeda.open", "label": "Open the project in EasyEDA", "about": "A visible EasyEDA window on it", "default": true },
+    { "id": "mcp", "kind": "action", "action": "easyeda.mcp", "label": "Give Claude EasyEDA's MCP server", "about": ".mcp.json in the folder; Claude asks once", "default": false }
   ],
   "task": { "placeholder": "First message for Claude (optional), e.g. what the board is for" }
 }

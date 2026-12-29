@@ -11,13 +11,14 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, nextCommand, notify, openOverlay, panes, props, run, theme } from "herdr";
+import { checking, nextCommand, notify, openOverlay, panes, props, run, spaces, theme } from "herdr";
 import { NewSpace } from "./newspace.js";
 import { Links } from "./linksview.js";
 import { loadTypes } from "./types.js";
 import { createSession, newFolder } from "./create.js";
 import { addLink, removeLink } from "./links.js";
-import { expand } from "./paths.js";
+import { expand, wsl } from "./paths.js";
+import { recordSession } from "./registry.js";
 
 export function openNewSpace() {
   openOverlay({ mod: "launchpad", kind: "dialog", width: 620, height: 640, props: { view: "new" } });
@@ -25,6 +26,24 @@ export function openNewSpace() {
 
 export function openLinks() {
   openOverlay({ mod: "launchpad", kind: "dialog", width: 760, height: 600, props: { view: "links" } });
+}
+
+// The Herdr Manager: one permanent space, on this repository, for work on Herdr itself (its CLAUDE.md
+// says what belongs there). The button shows it, or makes it again at the top of the list if it was closed.
+const MANAGER = { name: "Herdr Manager", windows: "C:\\Projetos\\herdr-launchpad", linux: "/mnt/c/Projetos/herdr-launchpad" };
+
+export async function openManager(cx) {
+  const folder = wsl() ? MANAGER.linux : MANAGER.windows;
+  const open = spaces().find((s) => s.folder === folder) ?? spaces().find((s) => s.name === MANAGER.name);
+  if (open) return run("space.select", { id: open.id });
+  const before = new Set(spaces().map((s) => s.id));
+  run("space.new", { name: MANAGER.name, folder, tab: "Claude", argv: ["claude"] });
+  let space = null;
+  for (let i = 0; i < 60 && !space; i++, await cx.sleep(100)) space = spaces().find((s) => !before.has(s.id));
+  if (!space) return;
+  run("space.move", { id: space.id, index: 1 });
+  run("tab.new", { space: space.id, name: "Shell", folder, focus: false });
+  await recordSession({ folder, name: MANAGER.name, type: "manager" });
 }
 
 export default class Launchpad extends View {
@@ -35,11 +54,12 @@ export default class Launchpad extends View {
     if (checking()) return;
     // The sidebar copy takes the palette's and keys' "launchpad.new" / "launchpad.links".
     if (!p.overlay && !p.create && !p.link && !p.unlink) {
-      cx.spawn(async () => {
+      cx.spawn(async (cx) => {
         for (;;) {
           const c = await nextCommand();
           if (c === "new") openNewSpace();
           else if (c === "links") openLinks();
+          else if (c === "manager") await openManager(cx);
         }
       });
     }
@@ -95,6 +115,7 @@ export default class Launchpad extends View {
       .on_click(onClick).child(text);
     return h_flex().id("launchpad-side").size_full().px(10).gap(6).items_center().bg(t.chrome)
       .child(button("new", "+ New space", () => openNewSpace(), true))
-      .child(button("links", "Links", () => openLinks(), false));
+      .child(button("links", "Links", () => openLinks(), false))
+      .child(button("manager", "Manager", (_e, cx) => cx.spawn(async (cx) => openManager(cx)), false));
   }
 }
