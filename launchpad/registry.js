@@ -3,7 +3,7 @@
 // data/launchpad/sessions.json = { version: 1, sessions: [{ folder, name, type, created, opened }],
 //   links: [{ from, to, type, note, created }] }
 
-import { exec, readTextFile, writeTextFile } from "herdr";
+import { exec, focused, readTextFile, spaces, writeTextFile } from "herdr";
 import { dataDir, join } from "./paths.js";
 
 const FILE = () => join(dataDir(), "sessions.json");
@@ -29,6 +29,18 @@ export async function saveSessions(change) {
       if (attempt >= 3) throw e;
     }
   }
+}
+
+/** The session that holds folder (the deepest registered folder containing it), or null. */
+export function sessionAt(sessions, folder) {
+  if (!folder) return null;
+  return sessions.filter((s) => folder === s.folder || folder.startsWith(s.folder + "/"))
+    .sort((a, b) => b.folder.length - a.folder.length)[0] ?? null;
+}
+
+/** The session of what the person is looking at: the focused terminal's folder, else the shown space's. */
+export function shownSession(sessions) {
+  return sessionAt(sessions, focused()?.cwd) ?? sessionAt(sessions, spaces().find((s) => s.active)?.folder);
 }
 
 /** Adds the session, or updates the one on that folder (name, type, when opened). */

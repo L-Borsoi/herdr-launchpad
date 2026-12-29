@@ -3,8 +3,9 @@
 //
 // For agents (and tests), a tab with this mod and one of these props does the job without a dialog,
 // then closes itself:
-//   {create: {type, name, mode?: "new" | "existing", folder?, parent?, tabs?: [tab ids], task?}}
-//     makes that session (without tabs: the type's defaults);
+//   {create: {type, name, mode?: "new" | "existing", folder?, parent?, tabs?: [tab ids], task?,
+//             spun_off_from?: folder, note?}}
+//     makes that session (without tabs: the type's defaults), linked back to spun_off_from;
 //   {link: {from, to, type, note?, pointer?}}  links two folders (types: relations.json);
 //   {unlink: {from, to, type}}                 removes a link.
 //   herdr-app do tab.new '{"name":"Launchpad","mod":"launchpad","props":{"create":{"type":"ramble","name":"solar car"}}}'
@@ -18,7 +19,7 @@ import { loadTypes } from "./types.js";
 import { createSession, newFolder } from "./create.js";
 import { addLink, removeLink } from "./links.js";
 import { expand, wsl } from "./paths.js";
-import { recordSession } from "./registry.js";
+import { loadSessions, recordSession } from "./registry.js";
 
 export function openNewSpace() {
   openOverlay({ mod: "launchpad", kind: "dialog", width: 620, height: 640, props: { view: "new" } });
@@ -98,7 +99,14 @@ export default class Launchpad extends View {
       : spec.folder ? expand(spec.folder) : newFolder(type, spec.name ?? "", spec.parent ?? type.folder.parent);
     if (!folder) throw new Error("give a name, or a folder");
     const ticked = new Set(spec.tabs ?? type.tabs.filter((t) => t.default && t.kind !== "later").map((t) => t.id));
-    await createSession(cx, { type, mode, name: spec.name ?? "", folder, ticked, task: spec.task ?? "" }, step);
+    let spunOffFrom = null;
+    if (spec.spun_off_from) {
+      const from = expand(spec.spun_off_from);
+      const { data } = await loadSessions();
+      spunOffFrom = data.sessions.find((s) => s.folder === from) ?? { folder: from, name: from.split("/").pop(), type: "folder" };
+    }
+    await createSession(cx, { type, mode, name: spec.name ?? "", folder, ticked, task: spec.task ?? "",
+      spunOffFrom, spinNote: spec.note ?? "" }, step);
   }
 
   render(cx) {

@@ -12,8 +12,22 @@ subfolder (`<date>-<topic>/`) with its own `notes.md`. This file is shared by al
   Say when something is a hunch and when it's a fact.
 - **Breadth before depth**, unless asked. Sketch several directions before going deep on one.
 - **No code projects here.** Small sketches, numbers, back-of-envelope maths and pseudocode are fine; when
-  something wants to become real, propose spinning it off into a project (Launchpad's "Spin off" makes it
-  and links it back here).
+  something wants to become real, propose spinning it off into a project (see below).
+
+## Spinning off a project
+
+When an idea is ready to become a project, **propose it and wait for the person's OK** (type, name, which
+idea). Then write the idea up in this ramble's `notes.md` (what, why, what was decided, open questions):
+it is what the new project's agent reads first. Make the project with Launchpad, which creates its folder
+and space, links it back here (RELATED.md on both sides) and tells its Claude to read these notes:
+
+```sh
+herdr-app do tab.new '{"name":"Launchpad","mod":"launchpad","props":{"create":{"type":"code","name":"<Name>","spun_off_from":"<this ramble's folder>","note":"<the idea, one line>"}}}'
+```
+
+`type` is `code`, `hardware` or `ramble`. The person can do the same from the sidebar: **+ New space**
+while this ramble's space is shown offers "Spun off from" ticked. Say where the project is; don't start
+its work here.
 
 ## Notes
 

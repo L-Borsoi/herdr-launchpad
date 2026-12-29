@@ -2,9 +2,10 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState } from "gpui-base";
-import { closeOverlay, focused, pickFolder, props, spaces, theme } from "herdr";
+import { closeOverlay, notify, pickFolder, props, theme } from "herdr";
 import { basename, guest, tilde } from "./paths.js";
-import { loadSessions } from "./registry.js";
+import { loadSessions, shownSession } from "./registry.js";
+import { reopen } from "./create.js";
 import { addLink, choices, linksOf, loadRelations, removeLink, side } from "./links.js";
 import { button, checkbox, field, label, pill, small } from "./ui.js";
 
@@ -51,13 +52,7 @@ export class Links {
     this.links = data.links;
   }
 
-  /** The session of the shown space: the registered folder that holds its focused terminal's folder. */
-  guessCurrent() {
-    const cwd = focused()?.cwd ?? spaces().find((s) => s.active)?.folder ?? "";
-    const hit = this.sessions.filter((s) => cwd === s.folder || cwd.startsWith(s.folder + "/"))
-      .sort((a, b) => b.folder.length - a.folder.length)[0];
-    return hit?.folder ?? this.sessions[0]?.folder ?? null;
-  }
+  guessCurrent() { return shownSession(this.sessions)?.folder ?? this.sessions[0]?.folder ?? null; }
 
   name(folder) { return this.sessions.find((s) => s.folder === folder)?.name ?? basename(folder); }
 
@@ -123,6 +118,11 @@ export class Links {
         .child(v_flex().flex_1().min_w(0).gap(1)
           .child(div().text_size(12.5).text_color(t.foreground).child(`${s.phrase}: ${this.name(s.other)}`))
           .when(Boolean(l.note), (el) => el.child(div().text_size(11.5).text_color(t.muted).child(l.note))))
+        .child(small(t, `open-${i}`, "Open", (_e, cx) => {
+          const other = this.sessions.find((x) => x.folder === s.other) ?? { folder: s.other, name: this.name(s.other), type: "folder" };
+          this.close();
+          cx.spawn(async (cx) => reopen(cx, other).catch((e) => notify({ title: "Launchpad", body: String(e?.message ?? e), level: "error" })));
+        }))
         .child(small(t, `rm-${i}`, "Remove", (_e, cx) => this.run(cx, () => removeLink(l), "Link removed")));
     }) : [div().text_size(12).text_color(t.dim).child("No links yet.")];
 

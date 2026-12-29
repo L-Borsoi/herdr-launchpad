@@ -67,6 +67,14 @@ programs (`explorer.exe`, `easyeda-pro.exe`) run from Arch; give them `wslpath -
   writes `.mcp.json` (EasyEDA's MCP server has only `help` / `discover` / `call`, a thin layer over the
   CLI). An existing Hardware folder must hold a `.eprj3`. Agents use `easyeda-pro` (wrapper in
   `~/.local/bin`: Linux paths in the arguments, relative files included, become `C:/...`).
+- **Spinning off**: opened while a registered session's space is shown, New space offers "Spun off from
+  <it>" (ticked when it's a ramble). The new session is linked (`spun_off`, new → origin) before its space
+  opens, and its Claude's first message points at the origin's `notes.md` (a ramble) or `CLAUDE.md`.
+  Agents: `create.spun_off_from` (folder) + `create.note`; the shared ramble rules
+  (`templates/ramble/CLAUDE.md`, copied once to `~/rambles/CLAUDE.md`, update that copy by hand when the
+  template changes) tell a ramble's agent to propose it, wait for the OK and write the idea up first.
+- The Links dialog's **Open** shows a linked session's space, or opens it again with its type's default
+  tabs (`reopen()` in `create.js`).
 - **The Herdr Manager space**: the sidebar's Manager button (palette `launchpad.manager`) shows the space
   on this repository, or makes it again at the top of the list (Claude + Shell) if it was closed. Herdr
   has no pinned spaces; this button is what keeps it permanent. It is registered as type `manager`.

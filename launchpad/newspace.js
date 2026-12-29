@@ -5,7 +5,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { checking, closeOverlay, pickFolder, props, spaces, theme } from "herdr";
 import { expand, guest, tilde } from "./paths.js";
 import { loadTypes } from "./types.js";
-import { loadSessions } from "./registry.js";
+import { loadSessions, shownSession } from "./registry.js";
 import { createSession, newFolder } from "./create.js";
 
 export class NewSpace {
@@ -34,6 +34,9 @@ export class NewSpace {
       this.errors = errors;
       if (types.length) this.choose(types[0]);
       if (!checking()) this.sessions = (await loadSessions().catch(() => null))?.data.sessions ?? [];
+      // Made from a session's space: offer to link the new one back, ticked when that's a ramble.
+      this.origin = checking() ? null : shownSession(this.sessions);
+      this.spin = this.origin?.type === "ramble";
       cx.notify();
     });
   }
@@ -85,7 +88,14 @@ export class NewSpace {
       this.error = this.mode === "new" ? `Give the ${(type.name_label ?? "name").toLowerCase()} first` : "Choose a folder";
       return cx.notify();
     }
-    const plan = { type, mode: this.mode, name: this.name.value(), folder, ticked: this.ticked, task: this.task.value() };
+    if (this.spin && this.origin?.folder === folder) {
+      this.error = "That is the session it would spin off from";
+      return cx.notify();
+    }
+    const plan = {
+      type, mode: this.mode, name: this.name.value(), folder, ticked: this.ticked, task: this.task.value(),
+      spunOffFrom: this.spin && this.origin ? this.origin : null,
+    };
     this.busy = "Starting";
     cx.notify();
     cx.spawn(async (cx) => {
@@ -129,11 +139,14 @@ export class NewSpace {
       .bg(this.mode === mode ? t.selected : t.raised).text_color(this.mode === mode ? t.foreground : t.muted)
       .cursor_pointer().on_click((_e, cx) => { this.mode = mode; this.error = null; cx.notify(); }).child(text);
 
-    const check = (tab) => {
-      const later = tab.kind === "later", locked = tab.locked || later, on = this.ticked.has(tab.id);
+    // A checkbox row: a tab of the type (ticked in this.ticked), or another option given on / toggle.
+    const check = (tab, given, toggle) => {
+      const later = tab.kind === "later", locked = tab.locked || later;
+      const on = given ?? this.ticked.has(tab.id);
       return h_flex().id(`tab-${tab.id}`).gap(8).items_center().py(3).opacity(later ? 0.5 : 1)
         .when(!locked, (el) => el.cursor_pointer().on_click((_e, cx) => {
-          on ? this.ticked.delete(tab.id) : this.ticked.add(tab.id);
+          if (toggle) toggle();
+          else on ? this.ticked.delete(tab.id) : this.ticked.add(tab.id);
           cx.notify();
         }))
         .child(h_flex().w(16).h(16).rounded(4).border_1().items_center().justify_center()
@@ -165,7 +178,11 @@ export class NewSpace {
           cx.notify();
         }))),
       ]),
-      v_flex().gap(2).child(label("Open with")).children(type.tabs.map(check)),
+      this.origin ? v_flex().gap(2).child(label("Link"))
+        .child(check({ id: "spin", label: `Spun off from ${this.origin.name}`,
+          about: this.origin.type === "ramble" ? "links it back; Claude reads the ramble's notes first" : "links it back" },
+          this.spin, () => { this.spin = !this.spin; })) : null,
+      v_flex().gap(2).child(label("Open with")).children(type.tabs.map((tab) => check(tab))),
       agentTicked ? v_flex().gap(4).child(label("First message")).child(field("task", this.task))
         .when(Boolean(type.task?.placeholder), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(type.task.placeholder))) : null,
     ].filter(Boolean);

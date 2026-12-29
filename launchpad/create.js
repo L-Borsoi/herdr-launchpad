@@ -3,9 +3,10 @@
 
 import { exec, panes, run, spaces, writeTextFile } from "herdr";
 import { basename, dirname, expand, folderName, join, slug, today, windowsPath } from "./paths.js";
-import { fill, readTemplate } from "./types.js";
+import { fill, loadTypes, readTemplate } from "./types.js";
 import { recordSession } from "./registry.js";
 import { createProject, findProject, mcpConfig, openWindow } from "./easyeda.js";
+import { addLink } from "./links.js";
 
 /** The folder a new session of this type and name gets inside parent. */
 export function newFolder(type, name, parent) {
@@ -30,7 +31,8 @@ async function must(cmd, args, opts) {
   return r;
 }
 
-/** plan: { type, mode: "new" | "existing", name, folder, ticked: Set<tab id>, task }. step(text) reports progress. */
+/** plan: { type, mode: "new" | "existing", name, folder, ticked: Set<tab id>, task, spunOffFrom?: session }.
+ *  step(text) reports progress. */
 export async function createSession(cx, plan, step) {
   const { type, folder } = plan;
   const name = plan.name.trim() || basename(folder);
@@ -68,6 +70,13 @@ export async function createSession(cx, plan, step) {
   step("Saving the session");
   await recordSession({ folder, name, type: type.id });
 
+  // Before the space opens, so RELATED.md and the hook already tell Claude where it came from.
+  if (plan.spunOffFrom) {
+    step(`Linking to ${plan.spunOffFrom.name}`);
+    const problems = await addLink({ from: folder, to: plan.spunOffFrom.folder, type: "spun_off", note: plan.spinNote ?? "" });
+    if (problems.length) throw new Error(problems.join("; "));
+  }
+
   step("Opening the space");
   await openSpace(cx, plan, name);
 
@@ -81,11 +90,27 @@ export async function createSession(cx, plan, step) {
 /** Whether the tab (or action) with this action id is ticked. */
 const ticked = (action, plan) => plan.type.tabs.some((t) => t.action === action && plan.ticked.has(t.id));
 
+/** Shows a session's space, or opens it again with its type's usual tabs (a plain shell for others). */
+export async function reopen(cx, session) {
+  const open = spaces().find((s) => s.folder === session.folder);
+  if (open) return run("space.select", { id: open.id });
+  const type = (await loadTypes()).types.find((t) => t.id === session.type);
+  if (!type) return run("space.new", { name: session.name, folder: session.folder, tab: "Shell" });
+  const ticked = new Set(type.tabs.filter((t) => t.default && t.kind !== "later").map((t) => t.id));
+  await createSession(cx, { type, mode: "existing", name: session.name, folder: session.folder, ticked, task: "" }, () => {});
+}
+
 async function openSpace(cx, plan, name) {
   const { type, folder, ticked } = plan;
   const tab = (kind) => type.tabs.find((t) => t.kind === kind && ticked.has(t.id));
   const agent = tab("agent");
-  const task = agent ? fill(plan.task.trim() || type.task?.default || "", { name }) : "";
+  let task = agent ? fill(plan.task.trim() || type.task?.default || "", { name }) : "";
+  const origin = plan.spunOffFrom;
+  if (agent && origin) {
+    const notes = origin.type === "ramble" ? `${origin.folder}/notes.md` : `${origin.folder}/CLAUDE.md`;
+    task = [task, `This ${type.name.toLowerCase()} spun off from "${origin.name}" (${origin.folder}). `
+      + `Read ${notes} first: the ideas and decisions behind it are there.`].filter(Boolean).join("\n\n");
+  }
 
   const before = new Set(spaces().map((s) => s.id));
   run("space.new", {
