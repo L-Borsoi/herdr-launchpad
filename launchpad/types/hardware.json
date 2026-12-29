@@ -1,0 +1,25 @@
+{
+  "id": "hardware",
+  "order": 2,
+  "name": "Hardware project",
+  "about": "A PCB designed in EasyEDA Pro through its CLI, with a Kanban board.",
+  "folder": {
+    "parent": "/mnt/c/Projetos/Hardware",
+    "naming": "slug",
+    "existing": true,
+    "git": true,
+    "dirs": ["eda", "evidence", "exports"],
+    "files": [
+      { "template": "hardware/CLAUDE.md", "to": "CLAUDE.md" },
+      { "template": "hardware/notes.md", "to": "notes.md" }
+    ]
+  },
+  "tabs": [
+    { "id": "kanban", "kind": "kanban", "label": "Kanban board", "about": "First tab of the space", "default": true },
+    { "id": "claude", "kind": "agent", "label": "Claude session", "argv": ["claude"], "default": true },
+    { "id": "shell", "kind": "shell", "label": "Shell", "default": false },
+    { "id": "easyeda", "kind": "later", "label": "Open EasyEDA on the project", "about": "Build step 3", "default": true },
+    { "id": "mcp", "kind": "later", "label": "Add EasyEDA's MCP server", "about": "Build step 3", "default": false }
+  ],
+  "task": { "placeholder": "First message for Claude (optional), e.g. what the board is for" }
+}

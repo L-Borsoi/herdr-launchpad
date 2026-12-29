@@ -1,0 +1,25 @@
+{
+  "id": "ramble",
+  "order": 3,
+  "name": "Ramble",
+  "about": "An open \"what if\" session: no project rules, notes kept as it goes.",
+  "folder": {
+    "parent": "~/rambles",
+    "naming": "date-slug",
+    "existing": false,
+    "git": false,
+    "dirs": [],
+    "files": [
+      { "template": "ramble/CLAUDE.md", "to": "../CLAUDE.md" },
+      { "template": "ramble/notes.md", "to": "notes.md" }
+    ]
+  },
+  "tabs": [
+    { "id": "claude", "kind": "agent", "label": "Claude session", "argv": ["claude"], "default": true, "locked": true }
+  ],
+  "name_label": "Topic",
+  "task": {
+    "placeholder": "What do you want to ramble about? (sent as the first message)",
+    "default": "Let's ramble about {{name}}. Read notes.md and keep it current as we go."
+  }
+}

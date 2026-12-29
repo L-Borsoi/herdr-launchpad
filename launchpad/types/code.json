@@ -1,0 +1,22 @@
+{
+  "id": "code",
+  "order": 1,
+  "name": "Code project",
+  "about": "Software or firmware, with a Kanban board to plan tasks and hand them to agents.",
+  "folder": {
+    "parent": "/mnt/c/Projetos",
+    "naming": "name",
+    "existing": true,
+    "git": true,
+    "dirs": [],
+    "files": [
+      { "template": "code/CLAUDE.md", "to": "CLAUDE.md" }
+    ]
+  },
+  "tabs": [
+    { "id": "kanban", "kind": "kanban", "label": "Kanban board", "about": "First tab of the space", "default": true },
+    { "id": "claude", "kind": "agent", "label": "Claude session", "argv": ["claude"], "default": true },
+    { "id": "shell", "kind": "shell", "label": "Shell", "default": false },
+    { "id": "nvim", "kind": "mod", "mod": "herdr-nvim", "label": "nvim + file tree", "about": "Beside the Claude tab", "default": false }
+  ]
+}
