@@ -1,0 +1,22 @@
+{
+  "reference": {
+    "label": "Reference",
+    "from": { "phrase": "Uses as a reference", "meaning": "Background for this session: read it when relevant; don't change it." },
+    "to": { "phrase": "Is a reference for", "meaning": "Uses this session as a reference: what it relies on here should stay true, or be flagged when it changes." }
+  },
+  "same_project": {
+    "label": "Same project",
+    "symmetric": true,
+    "from": { "phrase": "Same project as", "meaning": "Part of the same project: a change here may need a change there, and the reverse. When they disagree, stop and say which side is wrong." }
+  },
+  "spun_off": {
+    "label": "Spun off",
+    "from": { "phrase": "Spun off from", "meaning": "This session grew out of it; it holds the original discussion and the reasons behind it." },
+    "to": { "phrase": "Spun off into", "meaning": "An idea from here continues there: check it before reopening that idea here." }
+  },
+  "depends_on": {
+    "label": "Depends on",
+    "from": { "phrase": "Depends on", "meaning": "This session needs something it produces (named in the note) before it can go on: use what it decided, don't redecide it." },
+    "to": { "phrase": "Is needed by", "meaning": "It depends on something this session produces (named in the note): keep it in step, and say when it changes." }
+  }
+}

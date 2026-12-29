@@ -40,22 +40,34 @@ programs (`explorer.exe`, `easyeda-pro.exe`) run from Arch; give them `wslpath -
 
 - `launchpad/`: the mod, copied into the app's `mods/launchpad/` by `./sync.sh` (Git Bash or WSL). Edit
   here, then sync; never edit the copy in the app.
-  - `main.js`: the sidebar block ("+ New space"), the dialog as an overlay, and the agent entry point below.
-  - `newspace.js` the dialog, `create.js` making a session and opening its space, `registry.js` the
-    session list, `types.js` types and templates, `paths.js` WSL paths and names.
+  - `main.js`: the sidebar block ("+ New space", "Links"), the dialogs as overlays, the palette commands
+    `launchpad.new` / `launchpad.links` (they need the sidebar block shown), and the agent entry points.
+  - `newspace.js` the New space dialog, `linksview.js` the Links dialog, `ui.js` their shared pieces,
+    `create.js` making a session and opening its space, `registry.js` the session list, `links.js`
+    links + `RELATED.md` + the `CLAUDE.md` pointer, `types.js` types and templates, `paths.js` WSL paths.
+  - `relations.json`: the link types, each with how it reads from both ends (`from` / `to` phrase and
+    meaning, `symmetric` when both ends read the same). Adding a link type is editing this file.
+  - `hook.py`: Claude Code SessionStart hook, installed by `./install.sh` (run in Arch; idempotent, backs
+    up `~/.claude/settings.json`).
 - `launchpad/types/<type>.json`: a space type: name, folder rules (`parent`, `naming` name / slug /
   date-slug, `git`, `dirs`, `files`), `tabs` (kind kanban / agent / shell / mod / later; `default`,
   `locked`), `task`. Adding a type is adding a JSON file (and its templates), not code.
-- `launchpad/templates/`: the starter files types write (`CLAUDE.md`, `notes.md`, `RELATED.md`), with
+- `launchpad/templates/`: the starter files types write (`CLAUDE.md`, `notes.md`), with
   `{{name}} {{date}} {{folder}} {{folder_windows}} {{project}} {{task}}`. Written only into new folders,
   never over an existing file.
 - **Making a typed space without the dialog** (agents): a tab with the mod and props `create` makes it,
   then closes itself. From bash (PowerShell breaks the quoting):
   `herdr-app do tab.new '{"name":"Launchpad","mod":"launchpad","props":{"create":{"type":"code","name":"X"}}}'`.
-  Fields: `type`, `name`, `mode` (new / existing), `folder`, `parent`, `tabs` (ids), `task`.
-- Sessions and links: one central list in the app's `data/launchpad/` (a session is its folder, not a Herdr
-  space, so links survive closing a space). Each linked folder also gets a `RELATED.md`, rewritten from the
-  list, and a Claude Code hook tells new sessions in a linked folder what's related.
+  Fields: `type`, `name`, `mode` (new / existing), `folder`, `parent`, `tabs` (ids), `task`. Likewise
+  `{"link":{"from","to","type","note"?,"pointer"?}}` and `{"unlink":{"from","to","type"}}` (folders, `~`
+  allowed; types from `relations.json`). Herdr refuses a mod tab while no space is open.
+- Sessions and links: one central list, the app's `data/launchpad/sessions.json` (`sessions`, `links`). A
+  session is its folder, not a Herdr space, so links survive closing a space; linking a folder Launchpad
+  never made registers it as type `folder`. Each linked folder gets a `RELATED.md` rewritten from the list
+  (deleted when its last link goes; a hand-made `RELATED.md` without Launchpad's marker is left alone and
+  reported), and, when ticked, one "Related sessions" section appended to its `CLAUDE.md` if that has one
+  and doesn't mention `RELATED.md` yet (CRLF files keep CRLF). `hook.py` gives a Claude session started in
+  a linked folder, a subfolder or a git worktree of one (Kanban's work sessions) the list as context.
 
 ## After every mod change
 

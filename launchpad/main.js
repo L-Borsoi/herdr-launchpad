@@ -1,53 +1,67 @@
-// Launchpad: pre-configured spaces (Code project, Hardware project, Ramble) and, later, links
-// between them. As a layout block it is the sidebar's row of buttons; as an overlay, the dialog.
+// Launchpad: pre-configured spaces (Code project, Hardware project, Ramble) and links between them.
+// As a layout block it is the sidebar's row of buttons; as an overlay, one of the dialogs.
 //
-// For agents (and tests): a tab with this mod and props {create: {...}} makes that session without
-// the dialog, then closes itself. {type, name, mode?: "new" | "existing", folder?, parent?,
-// tabs?: [tab ids], task?}. Without tabs, the type's defaults.
+// For agents (and tests), a tab with this mod and one of these props does the job without a dialog,
+// then closes itself:
+//   {create: {type, name, mode?: "new" | "existing", folder?, parent?, tabs?: [tab ids], task?}}
+//     makes that session (without tabs: the type's defaults);
+//   {link: {from, to, type, note?, pointer?}}  links two folders (types: relations.json);
+//   {unlink: {from, to, type}}                 removes a link.
 //   herdr-app do tab.new '{"name":"Launchpad","mod":"launchpad","props":{"create":{"type":"ramble","name":"solar car"}}}'
 
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, notify, openOverlay, panes, props, run, theme } from "herdr";
+import { checking, nextCommand, notify, openOverlay, panes, props, run, theme } from "herdr";
 import { NewSpace } from "./newspace.js";
+import { Links } from "./linksview.js";
 import { loadTypes } from "./types.js";
 import { createSession, newFolder } from "./create.js";
+import { addLink, removeLink } from "./links.js";
 import { expand } from "./paths.js";
 
-export const DIALOG = { kind: "dialog", width: 620, height: 640 };
-
 export function openNewSpace() {
-  openOverlay({ mod: "launchpad", ...DIALOG, props: { view: "new" } });
+  openOverlay({ mod: "launchpad", kind: "dialog", width: 620, height: 640, props: { view: "new" } });
+}
+
+export function openLinks() {
+  openOverlay({ mod: "launchpad", kind: "dialog", width: 760, height: 600, props: { view: "links" } });
 }
 
 export default class Launchpad extends View {
   init(_props, cx) {
     const p = props() ?? {};
-    // mod.open (the palette) opens the overlay mod.json describes: that is the dialog too.
-    this.dialog = p.overlay ? new NewSpace(cx) : null;
-    if (p.create && !checking()) this.runCreate(p.create, cx);
+    // mod.open (the palette) opens the overlay mod.json describes, without a view: New space.
+    if (p.overlay) this.dialog = p.view === "links" ? new Links(cx) : new NewSpace(cx);
+    if (checking()) return;
+    // The sidebar copy takes the palette's and keys' "launchpad.new" / "launchpad.links".
+    if (!p.overlay && !p.create && !p.link && !p.unlink) {
+      cx.spawn(async () => {
+        for (;;) {
+          const c = await nextCommand();
+          if (c === "new") openNewSpace();
+          else if (c === "links") openLinks();
+        }
+      });
+    }
+    if (p.create) this.messenger(cx, (step) => this.create(p.create, cx, step));
+    else if (p.link) this.messenger(cx, async () => {
+      const problems = await addLink({ ...p.link, from: expand(p.link.from), to: expand(p.link.to) }, { pointer: p.link.pointer !== false });
+      if (problems.length) throw new Error(problems.join("; "));
+    });
+    else if (p.unlink) this.messenger(cx, () => removeLink({ ...p.unlink, from: expand(p.unlink.from), to: expand(p.unlink.to) }));
   }
 
-  runCreate(spec, cx) {
+  /** Runs one job for an agent, reports a failure as a notification, then closes this tab. */
+  messenger(cx, job) {
     this.progress = "Starting";
     cx.spawn(async (cx) => {
       let error = null;
       try {
-        const { types } = await loadTypes();
-        const type = types.find((t) => t.id === spec.type);
-        if (!type) throw new Error(`no type "${spec.type}" (have: ${types.map((t) => t.id).join(", ")})`);
-        const mode = spec.mode ?? (spec.folder ? "existing" : "new");
-        const folder = mode === "existing" ? expand(spec.folder ?? "")
-          : spec.folder ? expand(spec.folder) : newFolder(type, spec.name ?? "", spec.parent ?? type.folder.parent);
-        if (!folder) throw new Error("give a name, or a folder");
-        const ticked = new Set(spec.tabs ?? type.tabs.filter((t) => t.default && t.kind !== "later").map((t) => t.id));
-        await createSession(cx, { type, mode, name: spec.name ?? "", folder, ticked, task: spec.task ?? "" },
-          (text) => { this.progress = text; cx.notify(); });
+        await job((text) => { this.progress = text; cx.notify(); });
       } catch (e) {
         error = String(e?.message ?? e);
         notify({ title: "Launchpad", body: error, level: "error" });
       }
-      // This tab was only the messenger.
       const own = panes().find((p) => p.mod === "launchpad");
       if (own) run("tab.close", { id: own.tab });
       this.progress = error ?? "Done";
@@ -55,18 +69,32 @@ export default class Launchpad extends View {
     });
   }
 
+  async create(spec, cx, step) {
+    const { types } = await loadTypes();
+    const type = types.find((t) => t.id === spec.type);
+    if (!type) throw new Error(`no type "${spec.type}" (have: ${types.map((t) => t.id).join(", ")})`);
+    const mode = spec.mode ?? (spec.folder ? "existing" : "new");
+    const folder = mode === "existing" ? expand(spec.folder ?? "")
+      : spec.folder ? expand(spec.folder) : newFolder(type, spec.name ?? "", spec.parent ?? type.folder.parent);
+    if (!folder) throw new Error("give a name, or a folder");
+    const ticked = new Set(spec.tabs ?? type.tabs.filter((t) => t.default && t.kind !== "later").map((t) => t.id));
+    await createSession(cx, { type, mode, name: spec.name ?? "", folder, ticked, task: spec.task ?? "" }, step);
+  }
+
   render(cx) {
     if (this.dialog) return this.dialog.render(cx);
     const t = theme();
-    if (props()?.create) {
+    const p = props() ?? {};
+    if (p.create || p.link || p.unlink) {
       return v_flex().size_full().p(18).bg(t.background).text_color(t.muted).text_size(13)
         .child(div().child(`Launchpad: ${this.progress ?? ""}…`));
     }
-    const button = (id, text, onClick) => h_flex().id(id).flex_1().h(26).px(10).gap(6).items_center()
-      .justify_center().rounded(7).border_1().border_color(t.border).bg(t.raised).text_size(12)
+    const button = (id, text, onClick, grow) => h_flex().id(id).when(grow, (el) => el.flex_1()).h(26).px(10).gap(6)
+      .items_center().justify_center().rounded(7).border_1().border_color(t.border).bg(t.raised).text_size(12)
       .text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_click(onClick).child(text);
     return h_flex().id("launchpad-side").size_full().px(10).gap(6).items_center().bg(t.chrome)
-      .child(button("new", "+ New space", () => openNewSpace()));
+      .child(button("new", "+ New space", () => openNewSpace(), true))
+      .child(button("links", "Links", () => openLinks(), false));
   }
 }

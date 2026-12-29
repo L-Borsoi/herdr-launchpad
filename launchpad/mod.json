@@ -1,8 +1,21 @@
 {
   "place": "none",
   "title": "Launchpad",
-  "overlay": { "kind": "dialog", "width": 620, "height": 640 },
+  "overlay": {
+    "kind": "dialog",
+    "width": 620,
+    "height": 640
+  },
   "palette": [
-    { "title": "New space (Launchpad)", "command": "mod.open", "args": { "name": "launchpad" }, "words": "project ramble hardware code create" }
+    {
+      "title": "New space (Launchpad)",
+      "command": "launchpad.new",
+      "words": "project ramble hardware code create"
+    },
+    {
+      "title": "Links between sessions (Launchpad)",
+      "command": "launchpad.links",
+      "words": "related reference link session"
+    }
   ]
 }
